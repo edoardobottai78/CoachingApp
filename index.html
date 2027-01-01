@@ -806,13 +806,11 @@ function corrBarHtml(r, suffix){
 function moodToScore(words){
   if(!words||!words.length) return null;
   // positivo +1, neutro 0, negativo -1, media normalizzata 0-100
-  const pos=['energico','motivato','soddisfatto','grato','sereno','presente','connesso','ispirato','fiero','gioioso','fiducioso','entusiasta','calmo','concentrato'];
-  const neg=['stanco','teso','ansioso','frustrato','vuoto','distaccato','sovraccarico','irritabile','triste','confuso','demotivato','rigido'];
   let sum=0;
   words.forEach(w=>{
-    const wl=w.toLowerCase();
-    if(pos.some(p=>wl.includes(p))) sum+=1;
-    else if(neg.some(n=>wl.includes(n))) sum-=1;
+    const g=MOOD_WORDS.find(m=>m.w===w)?.g;
+    if(g==='+') sum+=1;
+    else if(g==='-') sum-=1;
   });
   return Math.round(((sum/words.length)+1)/2*100);
 }
@@ -823,12 +821,14 @@ function loadInsight(){
   const body = document.getElementById('insight-body');
 
   const PAIRS = [
-    { lbl:'HRV → Rating serale',       getX: m=>m.hrv4t||m.hrv,      getY: s=>s.rating ? [1,2,3,4,5].indexOf(s.rating)>=0 ? [1,2,3,4,5].indexOf(s.rating)+1 : parseFloat(s.rating)||null : null },
+    { lbl:'HRV4Training → Rating serale', getX: m=>m.hrv4t,          getY: s=>s.rating ? parseFloat(s.rating)||null : null },
+    { lbl:'HRV Zepp → Rating serale',   getX: m=>m.hrv,                getY: s=>s.rating ? parseFloat(s.rating)||null : null },
     { lbl:'Biocharge → Rating serale',  getX: m=>m.biocharge,          getY: s=>s.rating ? parseFloat(s.rating)||null : null },
     { lbl:'Sleep score → Rating serale',getX: m=>m.sleepScore,         getY: s=>s.rating ? parseFloat(s.rating)||null : null },
     { lbl:'Energia mattutina → Rating', getX: m=>m.energy,             getY: s=>s.rating ? parseFloat(s.rating)||null : null },
     { lbl:'Slancio Hume → Mood',        getX: m=>m.slancio,            getY: s=>moodToScore(s.moodWords) },
-    { lbl:'HRV → Mood positivo',        getX: m=>m.hrv4t||m.hrv,      getY: s=>moodToScore(s.moodWords) },
+    { lbl:'HRV4Training → Mood positivo', getX: m=>m.hrv4t,          getY: s=>moodToScore(s.moodWords) },
+    { lbl:'HRV Zepp → Mood positivo',   getX: m=>m.hrv,                getY: s=>moodToScore(s.moodWords) },
     { lbl:'Deep sleep → Rating serale', getX: m=>m.deepSleepPct,       getY: s=>s.rating ? parseFloat(s.rating)||null : null },
   ];
 
@@ -906,7 +906,7 @@ function renderStreak(){
   if(s.last){const d=new Date(s.last+'T12:00:00');lb.textContent='Ultima: '+d.toLocaleDateString('it-IT',{day:'numeric',month:'short'});lb.style.display='inline-flex';}
   const ap=getActiveProtocol();
   const pb=document.getElementById('proto-home-badge');
-  if(pb){if(ap&&ap.status==='active'){pb.textContent='🌙 Giorno '+ap.currentDay+'/14';pb.style.display='inline-flex';}else{pb.style.display='none';}}
+  if(pb){if(ap&&ap.status==='active'){pb.textContent=(PROTOCOL_REGISTRY[ap.id]?.emoji||'🌙')+' Giorno '+ap.currentDay+'/'+ap.totalDays;pb.style.display='inline-flex';}else{pb.style.display='none';}}
 }
 
 // ─── MODE SELECTION ──────────────────────────────────────
@@ -991,7 +991,7 @@ function renderMorning(){
   // Suggerimento protocollo se deep sleep basso
   const ap_m=getActiveProtocol();
   if(lastMorning&&lastMorning.deepSleepPct&&lastMorning.deepSleepPct<ALERT_THRESHOLDS.deepSleepPct&&(!ap_m||ap_m.status!=='active')){
-    html+=`<div class="alert-banner proto" style="margin-bottom:16px"><div class="alert-icon">🌙</div><div class="alert-text"><strong>Deep sleep critico (\${lastMorning.deepSleepPct}%)</strong>Vuoi attivare il Protocollo 14 giorni?<button onclick="activateProtocol('deep-sleep-14');goScreen('protocol')" style="display:inline-block;margin-top:6px;background:var(--purple);color:#fff;border:none;padding:6px 14px;border-radius:100px;font-size:11px;cursor:pointer;font-family:var(--fb)">Attiva →</button></div></div>`;
+    html+=`<div class="alert-banner proto" style="margin-bottom:16px"><div class="alert-icon">🌙</div><div class="alert-text"><strong>Deep sleep critico (${lastMorning.deepSleepPct}%)</strong>Vuoi attivare il Protocollo 14 giorni?<button onclick="activateProtocol('deep-sleep-14');goScreen('protocol')" style="display:inline-block;margin-top:6px;background:var(--purple);color:#fff;border:none;padding:6px 14px;border-radius:100px;font-size:11px;cursor:pointer;font-family:var(--fb)">Attiva →</button></div></div>`;
   }
   html+=`<div class="morning-field">
     <span class="morning-label">⚡ Energia mattutina</span>
@@ -1065,7 +1065,7 @@ function renderMorning(){
     html+=`<div class="morning-field" style="background:var(--bluebg);border:0.5px solid rgba(24,95,165,.2);border-radius:12px;padding:14px 16px">
       <div class="hume-badge" style="margin-bottom:8px">📘 Solo lunedì</div>
       <span class="morning-label" style="color:var(--blue)">🏅 Score salute Hume (settimana)</span>
-      <input class="morning-num" id="m-hume-score" type="number" min="0" max="100" placeholder="es. 78" style="border-color:rgba(24,95,165,.3)">
+      <input class="morning-num" id="m-hume-score" type="number" min="0" max="900" placeholder="es. 706" style="border-color:rgba(24,95,165,.3)">
       <p style="font-size:10px;color:var(--blue);margin-top:4px;opacity:.8">Hume pubblica lo score ogni lunedì mattina</p>
     </div>`;
   }
@@ -1130,10 +1130,73 @@ function skipMorning(){
   goScreen('home');
 }
 
+// ─── RIFERIMENTI, ETICHETTE E REGOLE AI ─────────────────
+// Riserva usata finché ci sono meno di 14 misure negli ultimi 60 giorni
+const HRV_FALLBACK = { hrv4t:{mean:21,sd:5}, hrv:{mean:28,sd:3} };
+
+function hrvBaseline(key, date){
+  const end = date || todayStr();
+  const from = new Date(new Date(end).getTime()-60*86400000).toISOString().split('T')[0];
+  const v = lsMornings().filter(m=>!m.skipped && m[key] && m.date>=from && m.date<end).map(m=>m[key]);
+  if(v.length<14) return HRV_FALLBACK[key];
+  const mean = v.reduce((a,b)=>a+b,0)/v.length;
+  const sd = Math.sqrt(v.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(v.length-1));
+  return { mean, sd: Math.max(sd,1) };
+}
+function hrvLabel(value, key, date){
+  const b = hrvBaseline(key, date);
+  const z = (value-b.mean)/b.sd;
+  const txt = z < -1 ? 'sotto il tuo range' : z < -0.5 ? 'nel tuo range, fascia bassa'
+            : z <= 0.5 ? 'nella tua media' : z <= 1 ? 'nel tuo range, fascia alta' : 'sopra il tuo range';
+  return txt+' (baseline '+Math.round(b.mean)+' ± '+Math.round(b.sd)+' ms)';
+}
+function deepLabel(v){ return v>=20 ? 'in target (20-25%)' : v>=15 ? 'sotto il target 20-25%' : 'basso, target 20-25%'; }
+function sleepLabel(v){ return v>=90 ? 'eccellente' : v>=80 ? 'buono' : v>=60 ? 'sufficiente' : 'basso'; }
+function biochargeLabel(v){ return v>=70 ? 'buono' : v>=40 ? 'medio' : 'basso'; }
+function rrsLabel(v){ return v>=70 ? 'buona' : v>=50 ? 'parziale' : 'insufficiente'; }
+
+const AI_RULES = `Regole:
+- Le etichette accanto ai dati sono già il giudizio corretto: usale così, non rivalutare i numeri e non contraddirle.
+- HRV Zepp e HRV4Training sono misure diverse: non confrontarle mai.
+- Interpreta solo ciò che è scritto nel testo dell'utente. Niente cause, motivazioni o stati d'animo dedotti.
+- Mood, voto, habit e biometria misurano cose diverse: un loro disallineamento non è un "paradosso" né una "contraddizione".
+- Se un dato manca, non parlarne.
+- Italiano, testo semplice, senza titoli né markdown.`;
+
+// Contesto per sintesi settimanale e mensile: medie e conteggi calcolati qui, non dall'AI
+function periodCtx(entries){
+  const byDate = {};
+  lsMornings().forEach(m=>{ if(!m.skipped) byDate[m.date]=m; });
+  const morn = e => byDate[e.date] || (e.morning && !e.morning.skipped ? e.morning : null);
+  const ms = entries.map(morn).filter(Boolean);
+  const avg = a => Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+  const vals = k => ms.map(m=>m[k]).filter(Boolean);
+  const last = entries.length ? entries[entries.length-1].date : todayStr();
+  const out = ['Sessioni nel periodo: '+entries.length];
+  const add = (name,k,unit,label) => { const v=vals(k); if(v.length){ const a=avg(v); out.push(name+' medio: '+a+unit+(label?' - '+label(a):'')+' ['+v.length+' giorni]'); } };
+  add('Biocharge Zepp','biocharge','%',biochargeLabel);
+  add('Sleep score Zepp','sleepScore','/100',sleepLabel);
+  add('HRV Zepp','hrv',' ms',a=>hrvLabel(a,'hrv',last));
+  add('HRV4Training rMSSD','hrv4t',' ms',a=>hrvLabel(a,'hrv4t',last));
+  add('Deep sleep','deepSleepPct','%',deepLabel);
+  const ds = vals('deepSleepPct');
+  if(ds.length) out.push('Notti con deep sleep in target: '+ds.filter(v=>v>=20).length+' su '+ds.length);
+  const rrs = ms.map(m=>calcRRS(m)).filter(Boolean).map(r=>r.score);
+  if(rrs.length){ const a=avg(rrs); out.push('Recovery Readiness medio: '+a+'/100 - '+rrsLabel(a)); }
+  out.push('Habit (giorni): '+HL.map(h=>HIT[h]+' '+entries.filter(e=>e.hab&&e.hab[h]).length).join(', '));
+  out.push('', 'Giorni:');
+  entries.forEach(e=>{
+    const w = e.wins||{};
+    const text = [e.refl,e.hi,w.phys,w.ment,w.rel].filter(Boolean).join(' · ').slice(0,300);
+    out.push(e.date+': voto '+(e.rating||'?')+'/5; mood '+((e.moodWords||[]).join(', ')||'?')+(text?'; testo: '+text:''));
+  });
+  return out.join('\n');
+}
+
 // ─── RRS — Recovery Readiness Score ─────────────────────
 function calcRRS(entry){
   // Formula: biocharge×0.35 + hrv_norm×0.30 + sleep_score×0.20 + slancio×0.15
-  // hrv_norm = hrv/28 (baseline personale), capped a 1.0
+  // hrv_norm = hrv / baseline della stessa fonte, capped a 1.0
   // Da luglio 2026: usa hrv4t se disponibile, altrimenti hrv Zepp
   const bc  = entry.biocharge  != null ? entry.biocharge  : null;
   const hrv = entry.hrv4t      != null ? entry.hrv4t
@@ -1149,7 +1212,8 @@ function calcRRS(entry){
   if(missing.length === 4) return null;
 
   const bc_n  = bc  != null ? Math.min(bc  / 100, 1.0) : null;
-  const hrv_n = hrv != null ? Math.min(hrv / 28,  1.0) : null;
+  const hrvBase = entry.hrv4t != null ? hrvBaseline('hrv4t', entry.date).mean : 28;
+  const hrv_n = hrv != null ? Math.min(hrv / hrvBase, 1.0) : null;
   const ss_n  = ss  != null ? Math.min(ss  / 100, 1.0) : null;
   const sl_n  = sl  != null ? Math.min(sl  / 100, 1.0) : null;
 
@@ -1320,15 +1384,15 @@ function buildCtx(){
   if(todayM && !todayM.skipped){
     if(todayM.energy)   p.push('Energia mattutina: '+todayM.energy+'/5');
     if(todayM.intention)p.push('Intenzione del giorno: "'+todayM.intention+'"');
-    if(todayM.biocharge)p.push('Biocharge Zepp: '+todayM.biocharge+'%');
-    if(todayM.hrv)      p.push('HRV Zepp: '+todayM.hrv+' ms');
-    if(todayM.hrv4t)    p.push('HRV4Training rMSSD: '+todayM.hrv4t+' ms');
+    if(todayM.biocharge)p.push('Biocharge Zepp: '+todayM.biocharge+'% - '+biochargeLabel(todayM.biocharge));
+    if(todayM.hrv)      p.push('HRV Zepp: '+todayM.hrv+' ms - '+hrvLabel(todayM.hrv,'hrv',today));
+    if(todayM.hrv4t)    p.push('HRV4Training rMSSD: '+todayM.hrv4t+' ms - '+hrvLabel(todayM.hrv4t,'hrv4t',today));
     if(todayM.slancio)  p.push('Slancio metabolico Hume: '+todayM.slancio);
-    if(todayM.deepSleepPct) p.push('Deep sleep ieri: '+todayM.deepSleepPct+'%');
-    if(todayM.sleepScore)   p.push('Sleep score Zepp: '+todayM.sleepScore+'/100');
+    if(todayM.deepSleepPct) p.push('Deep sleep della notte scorsa: '+todayM.deepSleepPct+'% - '+deepLabel(todayM.deepSleepPct));
+    if(todayM.sleepScore)   p.push('Sleep score Zepp: '+todayM.sleepScore+'/100 - '+sleepLabel(todayM.sleepScore));
     if(todayM.humeScore)p.push('Score salute Hume (settimana): '+todayM.humeScore);
     const rrsCtx = calcRRS(todayM);
-    if(rrsCtx) p.push('Recovery Readiness Score: '+rrsCtx.score+'/100');
+    if(rrsCtx) p.push('Recovery Readiness Score: '+rrsCtx.score+'/100 - '+rrsLabel(rrsCtx.score));
   }
   // Dati sessione serale
   if(sd.moodWords&&sd.moodWords.length)p.push('Come mi sento: '+sd.moodWords.join(', '));
@@ -1469,9 +1533,10 @@ function showSum(){
 }
 
 async function fetchInsight(){
-  const p=`Analizza questa sessione serale, dai 1 insight breve (max 3 frasi) in italiano:\n\n${buildCtx()}\n\nOsservazione genuina, non ovvia.`;
+  const p=`Sessione serale di oggi:\n\n${buildCtx()}\n\nRiassumi cosa emerge oggi: un fatto dal testo, i dati rilevanti e, solo se il testo lo sostiene, un collegamento. Se il collegamento non c'è, non crearlo. Massimo 80 parole.`;
   try{
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:1000,messages:[{role:'user',content:p}]})});
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:400,system:AI_RULES,messages:[{role:'user',content:p}]})});
+    if(!r.ok) throw new Error(r.status);
     const d=await r.json();
     // FIX: sovrascrive sd.air con la riflessione finale (completa, basata su tutta la sessione)
     // così copyForClaude esporta questa invece di quella parziale generata durante la sessione
@@ -1498,7 +1563,8 @@ function openCoach(fromSummary){
   const m = mornings.find(x=>x.date===today&&!x.skipped)||{};
   const pills = [];
   if(m.biocharge)     pills.push({t:'⚡ Biocharge '+m.biocharge+'%', w: m.biocharge<40});
-  if(m.hrv)           pills.push({t:'💓 HRV '+m.hrv+' ms', w: m.hrv<28});
+  if(m.hrv)           pills.push({t:'💓 HRV Zepp '+m.hrv+' ms', w: hrvLabel(m.hrv,'hrv',today).startsWith('sotto')});
+  if(m.hrv4t)         pills.push({t:'📱 HRV4T '+m.hrv4t+' ms', w: hrvLabel(m.hrv4t,'hrv4t',today).startsWith('sotto')});
   if(m.deepSleepPct)  pills.push({t:'🌙 Deep sleep '+m.deepSleepPct+'%', w: m.deepSleepPct<15});
   if(m.energy)        pills.push({t:'⚡ Energia '+m.energy+'/5', w: m.energy<=2});
   if(sd.rat)          pills.push({t:'★ Rating '+sd.rat+'/5', w:false});
@@ -1572,24 +1638,19 @@ async function sendCoachMsg(){
 
 function _buildCoachSystemPrompt(){
   const ctx = buildCtx();
-  return `Sei un coach personale empatico per Edoardo (Milano, CrossFit 4-5x/settimana, target peso 82kg, HRV baseline 28ms RMSSD, target deep sleep 20-25%).
+  return `Sei un coach personale per Edoardo (Milano, CrossFit 4-5x/settimana, target peso 82kg).
 
 DATI DELLA GIORNATA:
 ${ctx}
 
-SCALE DI RIFERIMENTO:
-- HRV Zepp RMSSD: Ottimale = sopra/allineato baseline 28ms | Bilanciato = range normale | Basso = sotto baseline | Critico = molto sotto
-- Sleep score: Eccellente 90-100 | Buono 80-89 | Sufficiente 60-79 | Basso <60
-- Deep sleep: target 20-25% (baseline attuale ~13%)
-- Score Hume (max 900): Eccellente 765-900 | Buono 585-764 | Moderato 450-584 | Sufficiente 297-449 | Basso ≤296
+Score Hume (max 900): Eccellente 765-900 | Buono 585-764 | Moderato 450-584 | Sufficiente 297-449 | Basso ≤296
 
-ISTRUZIONI:
-- Rispondi sempre in italiano
-- Usa i dati reali del contesto — non fare domande su informazioni già presenti
-- Fai UNA domanda alla volta, mai più
-- Tono caldo, diretto, non paternalistico
-- Max 3-4 frasi per risposta
-- Se i dati biometrici mostrano qualcosa di rilevante (deep sleep basso, HRV sotto baseline) collegalo a ciò che l'utente ha scritto`;
+${AI_RULES}
+- Non fare domande su informazioni già presenti.
+- Fai una sola domanda alla volta.
+- Tono caldo, diretto, non paternalistico.
+- Massimo 60 parole per risposta.
+- Cita un dato biometrico solo se serve a ciò che l'utente ha scritto.`;
 }
 
 function _addCoachMsg(role, text){
@@ -1830,9 +1891,9 @@ function renderWeek(entries,start){
 }
 
 async function fetchWeekInsight(entries){
-  const ctx=entries.map(e=>`${e.date}: mood:${e.mood||'?'} rating:${e.rating||'?'} ${[e.refl,e.hi].filter(Boolean).join(' ').slice(0,80)}`).join('\n');
   try{
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:1000,messages:[{role:'user',content:`Analizza questa settimana di journaling per Edoardo (CrossFit 4-5x/sett, target deep sleep 20-25%, HRV baseline 28ms, scale Hume max 900: Eccellente 765-900 | Buono 585-764 | Moderato 450-584).\n\n${ctx}\n\nPattern, progressi, aree attenzione. 2-3 frasi in italiano. Diretto.`}]})});
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:400,system:AI_RULES,messages:[{role:'user',content:`Settimana di journaling di Edoardo:\n\n${periodCtx(entries)}\n\nIndica cosa si ripete, cosa è migliorato e cosa tenere d'occhio, solo se i dati o il testo lo mostrano. Con pochi giorni, dillo. Massimo 80 parole.`}]})});
+    if(!r.ok) throw new Error(r.status);
     const d=await r.json();const el=document.getElementById('wins');if(el)el.textContent=d.content?.[0]?.text||'';
   }catch{const el=document.getElementById('wins');if(el)el.textContent='Non disponibile.';}
 }
@@ -1856,6 +1917,7 @@ function copyWeeklyForClaude(){
   // Calcola medie biometriche
   const biocharges=weekMornings.map(m=>m.biocharge).filter(Boolean);
   const hrvs=weekMornings.map(m=>m.hrv).filter(Boolean);
+  const hrv4ts=weekMornings.map(m=>m.hrv4t).filter(Boolean);
   const slanci=weekMornings.map(m=>m.slancio).filter(Boolean);
   const deepSleeps=weekMornings.map(m=>m.deepSleepPct).filter(Boolean);
   const avg=(arr)=>arr.length?Math.round(arr.reduce((a,b)=>a+b,0)/arr.length):null;
@@ -1882,7 +1944,8 @@ function copyWeeklyForClaude(){
   if(weekMornings.length>0){
     text+='--- Dati biometrici (medie settimana) ---\n';
     if(avg(biocharges)) text+='Biocharge Zepp medio: '+avg(biocharges)+'%\n';
-    if(avg(hrvs))       text+='HRV medio: '+avg(hrvs)+' ms\n';
+    if(avg(hrvs))       text+='HRV Zepp medio: '+avg(hrvs)+' ms\n';
+    if(avg(hrv4ts))     text+='HRV4Training rMSSD medio: '+avg(hrv4ts)+' ms\n';
     if(avg(slanci))     text+='Slancio metabolico Hume medio: '+avg(slanci)+'\n';
     if(avg(deepSleeps)) text+='Deep sleep medio: '+avg(deepSleeps)+'%\n';
     if(humeScoreEntry)  text+='Score salute Hume: '+humeScoreEntry.humeScore+'\n';
@@ -1891,7 +1954,7 @@ function copyWeeklyForClaude(){
 
   text+='--- Dettaglio giorni ---\n';
   entries.forEach(e=>{
-    text+=e.date+': rating '+e.rating+'/5, mood: '+(e.moodWords||[]).join(',')||e.mood||'?';
+    text+=e.date+': rating '+e.rating+'/5, mood: '+((e.moodWords||[]).join(',')||e.mood||'?');
     if(e.wins&&(e.wins.phys||e.wins.ment||e.wins.rel)){
       text+=' | win: '+[e.wins.phys,e.wins.ment,e.wins.rel].filter(Boolean).join(' / ');
     }
@@ -1957,10 +2020,9 @@ async function generatePDF(){
   const mname=new Date(sm.year,sm.month,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
   let aiSum='';
   if(exportEntries.length>0){
-    const ctx=exportEntries.map(e=>`${e.date}: mood:${e.mood||'?'} rating:${e.rating||'?'} ${([e.refl,e.hi].filter(Boolean).join(' ').slice(0,100))}`).join('\n');
     try{
-      const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:1000,messages:[{role:'user',content:`Sintesi mensile (4-5 frasi) in italiano di questo journal di ${mname}:\n\n${ctx}\n\nPattern emotivi, progressi, temi principali.`}]})});
-      const d=await r.json();aiSum=d.content?.[0]?.text||'';
+      const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:400,system:AI_RULES,messages:[{role:'user',content:`Journal di Edoardo, ${mname}:\n\n${periodCtx(exportEntries)}\n\nSintetizza temi ricorrenti, stati d'animo segnati e andamento dei dati, solo se mostrati. Massimo 80 parole.`}]})});
+      if(r.ok){const d=await r.json();aiSum=d.content?.[0]?.text||'';}
     }catch{}
   }
   try{
@@ -1976,7 +2038,7 @@ async function generatePDF(){
       doc.setFontSize(8);doc.setTextColor(201,169,110);doc.text('SINTESI AI',M,y);y+=4;
       doc.setDrawColor(201,169,110);doc.setLineWidth(.3);doc.line(M,y,W-M,y);y+=5;
       doc.setFont('helvetica','italic');doc.setFontSize(9);doc.setTextColor(74,69,64);
-      const lines=doc.splitTextToSize(aiSum,W-M*2);doc.text(lines.slice(0,5),M,y);y+=Math.min(lines.length,5)*4+8;
+      const lines=doc.splitTextToSize(aiSum,W-M*2);doc.text(lines.slice(0,8),M,y);y+=Math.min(lines.length,8)*4+8;
     }
     const avg=exportEntries.filter(e=>e.rating).reduce((a,b)=>a+(b.rating||0),0)/(exportEntries.filter(e=>e.rating).length||1);
     doc.setFillColor(245,240,232);doc.rect(M,y,W-M*2,16,'F');
@@ -2345,7 +2407,7 @@ function renderHistorySection(){
   const history=getProtocolHistory();
   if(history.length===0) return '';
   const names={'deep-sleep-14':'Deep Sleep 14gg','stress-7':'Centramento Stress 7gg','relazioni-7':'Relazioni Sociali 7gg'};
-  return `<div class="divider"></div><div class="eyebrow" style="margin-bottom:8px">Storico protocolli</div><div class="history-list">${history.slice().reverse().map(h=>`<div class="history-item"><div class="history-hd"><span class="history-name">${names[h.id]||h.id}</span><span class="history-status ${h.status}">${h.status==='completed'?'✓ Completato':'Interrotto'}</span></div><div class="history-dates">${h.startDate} → ${h.endDate||'?'} · Giorno ${h.currentDay||'?'}/${h.totalDays}</div></div>`).join('')}</div>`;
+  return `<div class="divider"></div><div class="eyebrow" style="margin-bottom:8px">Storico protocolli</div><div class="history-list">${history.slice().reverse().map(h=>`<div class="history-item"><div class="history-hd"><span class="history-name">${names[h.id]||PROTOCOL_REGISTRY[h.id]?.name||h.id}</span><span class="history-status ${h.status}">${h.status==='completed'?'✓ Completato':'Interrotto'}</span></div><div class="history-dates">${h.startDate} → ${h.endDate||'?'} · Giorno ${h.currentDay||'?'}/${h.totalDays}</div></div>`).join('')}</div>`;
 }
 
 function onCompleteDay(){
@@ -2362,9 +2424,9 @@ function onCompleteDay(){
 
 async function fetchClosingInsight(ap,stats){
   const el=document.getElementById('closing-ai-insight');if(!el)return;
-  const ctx=`Edoardo, CrossFit 4-5x/settimana, Milano. Protocollo Deep Sleep 14 giorni completato. Baseline: ${stats.baseline||ap.baselineDeepSleep||13.2}% | Media sett.1: ${stats.w1||'n/d'}% | Media sett.2: ${stats.w2||'n/d'}% | Miglioramento: ${stats.improvement?'+'+stats.improvement+'%':'n/c'}`;
+  const ctx=`Edoardo, CrossFit 4-5x/settimana, Milano. Protocollo Deep Sleep 14 giorni completato. Baseline: ${ap.baselineDeepSleep||'n/d'}% | Media sett.1: ${stats.w1||'n/d'}% | Media sett.2: ${stats.w2||'n/d'}% | Miglioramento: ${stats.improvement?'+'+stats.improvement+'%':'n/c'}`;
   try{
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:800,messages:[{role:'user',content:ctx+'\n\nScrivi 3-4 frasi in italiano: celebra il completamento, evidenzia il progresso specifico, suggerisci 1 cosa da mantenere definitivamente. Tono diretto e personale.'}]})});
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:400,system:AI_RULES,messages:[{role:'user',content:ctx+'\n\nScrivi 3-4 frasi in italiano: celebra il completamento, evidenzia il progresso specifico, suggerisci 1 cosa da mantenere definitivamente. Tono diretto e personale. Massimo 80 parole.'}]})});
     const d=await r.json();if(el)el.textContent=d.content?.[0]?.text||'Protocollo completato. Ottimo lavoro.';
   }catch{if(el)el.textContent='Protocollo completato. Analizza i dati nel Monthly Holistic Report.';}
 }
@@ -2372,12 +2434,12 @@ async function fetchClosingInsight(ap,stats){
 async function fetchGenericClosingInsight(ap){
   const el=document.getElementById('closing-ai-insight');if(!el)return;
   const protoNames={'stress-7':'Centramento sotto stress 7 giorni','relazioni-7':'Relazioni & Centramento Sociale 7 giorni'};
-  const name=protoNames[ap.id]||ap.id;
+  const name=PROTOCOL_REGISTRY[ap.id]?.name||protoNames[ap.id]||ap.id;
   const notes=[];
   for(let i=1;i<=ap.totalDays;i++){const n=localStorage.getItem('proto_note_'+ap.id+'_'+i);if(n)notes.push('Giorno '+i+': '+n);}
   const ctx=`Edoardo, CrossFit 4-5x/settimana, Milano. Protocollo "${name}" completato in ${ap.totalDays} giorni. Note dai giorni: ${notes.length?notes.join(' | '):'nessuna nota disponibile'}`;
   try{
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:800,messages:[{role:'user',content:ctx+'\n\nScrivi 3-4 frasi in italiano: celebra il completamento, evidenzia 1-2 insight specifici emersi dalle note, suggerisci 1 comportamento da mantenere definitivamente. Tono diretto, caldo, personale. Niente frasi generiche.'}]})});
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_MODEL,max_tokens:400,system:AI_RULES,messages:[{role:'user',content:ctx+'\n\nScrivi 3-4 frasi in italiano: celebra il completamento, evidenzia 1-2 insight specifici emersi dalle note, suggerisci 1 comportamento da mantenere definitivamente. Tono diretto, caldo, personale. Niente frasi generiche. Massimo 80 parole.'}]})});
     const d=await r.json();if(el)el.textContent=d.content?.[0]?.text||'Protocollo completato. Ottimo lavoro.';
   }catch{if(el)el.textContent='Protocollo completato. Rileggi le tue note per trovare i pattern più utili.';}
 }
